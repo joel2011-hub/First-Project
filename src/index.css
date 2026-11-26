@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --canvas-bg: #F5F8FC;
+  --ink-primary: #0F172A;
+  --ink-secondary: #334155;
+  --ink-muted: #526075;
+  --google-blue: #1A73E8;
+  --google-red: #D93025;
+  --google-yellow: #E37400;
+  --google-green: #1E8E3E;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--canvas-bg);
+  color: var(--ink-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Liquid Glass & Prismatic Rainbow Surface System */
+.ambient-canvas {
+  background:
+    radial-gradient(900px 460px at 8% -5%, rgba(26, 115, 232, 0.10), transparent 60%),
+    radial-gradient(760px 420px at 92% 4%, rgba(249, 171, 0, 0.10), transparent 58%),
+    radial-gradient(840px 460px at 78% 88%, rgba(30, 142, 62, 0.08), transparent 62%),
+    radial-gradient(720px 420px at 16% 85%, rgba(217, 48, 37, 0.07), transparent 60%),
+    #F5F8FC;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 12px 32px -12px rgba(15, 23, 42, 0.08),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.glass-subtle {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+.glass-nav {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 4px 20px -10px rgba(15, 23, 42, 0.07);
+}
+
+@keyframes prismaticShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.rainbow-ribbon {
+  background: linear-gradient(
+    90deg,
+    #1A73E8 0%,
+    #0EA5E9 20%,
+    #1E8E3E 42%,
+    #F9AB00 66%,
+    #D93025 84%,
+    #1A73E8 100%
+  );
+  background-size: 220% 100%;
+  animation: prismaticShift 18s ease-in-out infinite;
+}
+
+.rainbow-glow-ring {
+  position: relative;
+}
+
+.rainbow-glow-ring::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    120deg,
+    rgba(26, 115, 232, 0.45),
+    rgba(30, 142, 62, 0.35),
+    rgba(249, 171, 0, 0.45),
+    rgba(217, 48, 37, 0.4),
+    rgba(26, 115, 232, 0.45)
+  );
+  background-size: 200% 200%;
+  animation: prismaticShift 20s ease-in-out infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Reduced motion support: both OS preference and explicit user toggle */
+@media (prefers-reduced-motion: reduce) {
+  .rainbow-ribbon,
+  .rainbow-glow-ring::before {
+    animation: none !important;
+    background-position: 0% 50%;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.calm-motion .rainbow-ribbon,
+.calm-motion .rainbow-glow-ring::before {
+  animation: none !important;
+  background-position: 0% 50%;
+}
+
+.calm-motion * {
+  transition-duration: 0.01ms !important;
+}
+
+/* Focus visibility for keyboard navigation */
+:focus-visible {
+  outline: 2px solid #1A73E8;
+  outline-offset: 2px;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .glass-panel,
+  .glass-subtle {
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border: 1px solid #CBD5E1 !important;
+  }
+}

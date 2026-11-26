@@ -1,0 +1,369 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated high school student or admin profile with workspace preferences and access approval status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student or admin display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "grade": {
+          "type": "string",
+          "description": "Selected American high school grade level.",
+          "enum": ["10", "11", "12"]
+        },
+        "reducedMotion": {
+          "type": "boolean",
+          "description": "Whether Calm Motion accessibility mode is enabled."
+        },
+        "role": {
+          "type": "string",
+          "description": "Account access role.",
+          "enum": ["admin", "student"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Access gate status controlled by admin or invite policy.",
+          "enum": ["active", "pending", "revoked"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "grade",
+        "reducedMotion",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccessSettings": {
+      "title": "AccessSettings",
+      "description": "Global sign-in gate configuration controlled by Joel (admin).",
+      "type": "object",
+      "properties": {
+        "accessMode": {
+          "type": "string",
+          "description": "Whether new sign-ins require Joel's approval or enter automatically.",
+          "enum": ["approval", "open"]
+        },
+        "welcomeNote": {
+          "type": "string",
+          "description": "Short message shown on the sign-in and pending approval screen.",
+          "maxLength": 240
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the admin who updated the gate settings.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["accessMode", "welcomeNote", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ApprovedInvite": {
+      "title": "ApprovedInvite",
+      "description": "Email pre-approved by admin so the student can enter immediately upon Google sign-in.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 128
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "invitedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "note", "invitedBy", "createdAt"]
+    },
+    "WorkspaceState": {
+      "title": "WorkspaceState",
+      "description": "Bounded study plan checklist and recent topic history for a student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studyPlan": {
+          "type": "array",
+          "description": "Today's study plan items (max 20)."
+        },
+        "recentTopics": {
+          "type": "array",
+          "description": "Recently studied topics (max 12)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "studyPlan", "recentTopics", "updatedAt"]
+    },
+    "QuizAttemptRecord": {
+      "title": "QuizAttemptRecord",
+      "description": "Completed interactive quiz attempt with score and missed question review.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quizId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": [
+            "ela",
+            "math",
+            "biology",
+            "economics",
+            "social-studies",
+            "spanish",
+            "music",
+            "computer-science"
+          ]
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["10", "11", "12"]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["foundational", "standard", "challenge"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "correctCount": {
+          "type": "number"
+        },
+        "totalCount": {
+          "type": "number"
+        },
+        "answers": {
+          "type": "object"
+        },
+        "missedQuestions": {
+          "type": "array"
+        },
+        "questions": {
+          "type": "array"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "quizId",
+        "subjectId",
+        "grade",
+        "topic",
+        "difficulty",
+        "score",
+        "correctCount",
+        "totalCount",
+        "answers",
+        "missedQuestions",
+        "questions",
+        "completedAt",
+        "createdAt"
+      ]
+    },
+    "SavedWorksheetDoc": {
+      "title": "SavedWorksheetDoc",
+      "description": "Saved custom or sample worksheet with student responses.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "worksheet": {
+          "type": "object"
+        },
+        "userResponses": {
+          "type": "object"
+        },
+        "savedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "worksheet", "userResponses", "savedAt", "createdAt"]
+    },
+    "SavedStudyGuideDoc": {
+      "title": "SavedStudyGuideDoc",
+      "description": "Saved AI-generated or sample concept study guide.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": [
+            "ela",
+            "math",
+            "biology",
+            "economics",
+            "social-studies",
+            "spanish",
+            "music",
+            "computer-science"
+          ]
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["10", "11", "12"]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["foundational", "standard", "challenge"]
+        },
+        "guide": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "subjectId", "grade", "topic", "difficulty", "guide", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Student and admin user profiles, grade selection, and gate approval status."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/AccessSettings"
+      },
+      "description": "Access gate configuration document at /settings/access."
+    },
+    "/invites/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/ApprovedInvite"
+      },
+      "description": "Admin-managed pre-approved email allowlist entries."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": {
+        "$ref": "#/entities/WorkspaceState"
+      },
+      "description": "Per-user bounded study plan and recent topic history at docId 'state'."
+    },
+    "/users/{userId}/quizAttempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAttemptRecord"
+      },
+      "description": "Immutable completed quiz attempts owned by the student."
+    },
+    "/users/{userId}/worksheets/{worksheetId}": {
+      "schema": {
+        "$ref": "#/entities/SavedWorksheetDoc"
+      },
+      "description": "Saved worksheets and user responses owned by the student."
+    },
+    "/users/{userId}/studyGuides/{guideId}": {
+      "schema": {
+        "$ref": "#/entities/SavedStudyGuideDoc"
+      },
+      "description": "Saved study guides owned by the student."
+    }
+  }
+}

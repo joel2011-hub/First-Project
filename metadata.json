@@ -1,0 +1,8 @@
+{
+  "name": "Joel's Studying APP",
+  "description": "A responsive American K-12 study, interactive quiz, and worksheet companion powered by Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

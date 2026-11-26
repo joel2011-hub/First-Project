@@ -1,0 +1,481 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'joelndri146@gmail.com';
+    }
+
+    function emailToSafeId(email) {
+      return email.lower().replace('[^a-z0-9_-]', '_');
+    }
+
+    function isValidGrade(grade) {
+      return grade in ['10', '11', '12'];
+    }
+
+    function isValidSubject(subjectId) {
+      return subjectId in [
+        'ela',
+        'math',
+        'biology',
+        'economics',
+        'social-studies',
+        'spanish',
+        'music',
+        'computer-science'
+      ];
+    }
+
+    function isValidDifficulty(difficulty) {
+      return difficulty in ['foundational', 'standard', 'challenge'];
+    }
+
+    // Relational helpers (only use inside single-doc get/create/update/delete, NEVER inside allow list)
+    function canAutoActivateUser() {
+      return (
+        (exists(/databases/$(database)/documents/settings/access) &&
+          get(/databases/$(database)/documents/settings/access).data.accessMode == 'open') ||
+        (request.auth.token.email is string &&
+          request.auth.token.email.size() <= 128 &&
+          exists(/databases/$(database)/documents/invites/$(emailToSafeId(request.auth.token.email))))
+      );
+    }
+
+    function isActiveUser(userId) {
+      return isBootstrappedAdmin() || (
+        exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.status == 'active'
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'displayName',
+        'grade',
+        'reducedMotion',
+        'role',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'email',
+        'displayName',
+        'grade',
+        'reducedMotion',
+        'role',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.uid == userId &&
+      data.email is string &&
+      data.email.size() >= 3 &&
+      data.email.size() <= 128 &&
+      data.displayName is string &&
+      data.displayName.size() >= 1 &&
+      data.displayName.size() <= 80 &&
+      isValidGrade(data.grade) &&
+      data.reducedMotion is bool &&
+      data.role in ['admin', 'student'] &&
+      data.status in ['active', 'pending', 'revoked'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAccessSettings(data) {
+      return data.keys().hasAll([
+        'accessMode',
+        'welcomeNote',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'accessMode',
+        'welcomeNote',
+        'updatedBy',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.accessMode in ['approval', 'open'] &&
+      data.welcomeNote is string &&
+      data.welcomeNote.size() <= 240 &&
+      isValidId(data.updatedBy) &&
+      data.updatedBy == request.auth.uid &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['email', 'note', 'invitedBy', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'note', 'invitedBy', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 128 &&
+        data.note is string &&
+        data.note.size() <= 120 &&
+        isValidId(data.invitedBy) &&
+        data.invitedBy == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWorkspaceState(data, userId) {
+      return data.keys().hasAll(['userId', 'studyPlan', 'recentTopics', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'studyPlan', 'recentTopics', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.studyPlan is list &&
+        data.studyPlan.size() <= 20 &&
+        (data.studyPlan.size() == 0 || data.studyPlan[0] is map) &&
+        data.recentTopics is list &&
+        data.recentTopics.size() <= 12 &&
+        (data.recentTopics.size() == 0 || data.recentTopics[0] is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data, userId, attemptId) {
+      return data.keys().hasAll([
+        'id',
+        'userId',
+        'quizId',
+        'subjectId',
+        'grade',
+        'topic',
+        'difficulty',
+        'score',
+        'correctCount',
+        'totalCount',
+        'answers',
+        'missedQuestions',
+        'questions',
+        'completedAt',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'userId',
+        'quizId',
+        'subjectId',
+        'grade',
+        'topic',
+        'difficulty',
+        'score',
+        'correctCount',
+        'totalCount',
+        'answers',
+        'missedQuestions',
+        'questions',
+        'completedAt',
+        'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == attemptId &&
+      isValidId(data.userId) &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      data.quizId is string &&
+      data.quizId.size() >= 1 &&
+      data.quizId.size() <= 128 &&
+      isValidSubject(data.subjectId) &&
+      isValidGrade(data.grade) &&
+      data.topic is string &&
+      data.topic.size() >= 1 &&
+      data.topic.size() <= 160 &&
+      isValidDifficulty(data.difficulty) &&
+      data.score is number &&
+      data.score >= 0 &&
+      data.score <= 100 &&
+      data.correctCount is number &&
+      data.correctCount >= 0 &&
+      data.totalCount is number &&
+      data.totalCount >= 1 &&
+      data.totalCount <= 25 &&
+      data.answers is map &&
+      data.missedQuestions is list &&
+      data.missedQuestions.size() <= 25 &&
+      (data.missedQuestions.size() == 0 || data.missedQuestions[0] is map) &&
+      data.questions is list &&
+      data.questions.size() <= 25 &&
+      (data.questions.size() == 0 || data.questions[0] is map) &&
+      data.completedAt is string &&
+      data.completedAt.size() <= 64 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidSavedWorksheet(data, userId, worksheetId) {
+      return data.keys().hasAll([
+        'id',
+        'userId',
+        'worksheet',
+        'userResponses',
+        'savedAt',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'userId',
+        'worksheet',
+        'userResponses',
+        'savedAt',
+        'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == worksheetId &&
+      isValidId(data.userId) &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      data.worksheet is map &&
+      data.userResponses is map &&
+      data.savedAt is string &&
+      data.savedAt.size() <= 64 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidSavedStudyGuide(data, userId, guideId) {
+      return data.keys().hasAll([
+        'id',
+        'userId',
+        'subjectId',
+        'grade',
+        'topic',
+        'difficulty',
+        'guide',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'userId',
+        'subjectId',
+        'grade',
+        'topic',
+        'difficulty',
+        'guide',
+        'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.id == guideId &&
+      isValidId(data.userId) &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      isValidSubject(data.subjectId) &&
+      isValidGrade(data.grade) &&
+      data.topic is string &&
+      data.topic.size() >= 1 &&
+      data.topic.size() <= 160 &&
+      isValidDifficulty(data.difficulty) &&
+      data.guide is map &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Users collection (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isBootstrappedAdmin() && incoming().role == 'admin' && incoming().status == 'active') ||
+          (
+            !isBootstrappedAdmin() &&
+            incoming().role == 'student' &&
+            (
+              incoming().status == 'pending' ||
+              (incoming().status == 'active' && canAutoActivateUser())
+            )
+          )
+        );
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: Admin updates status/role/grade
+          (
+            isBootstrappedAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'role', 'grade', 'updatedAt'])
+          ) ||
+          // Tier 2A: Owner updates own study preferences (role/status immutable)
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'grade', 'reducedMotion', 'updatedAt']) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status
+          ) ||
+          // Tier 2B: Pending owner auto-activates if invited or accessMode is open
+          (
+            isOwner(userId) &&
+            existing().status == 'pending' &&
+            incoming().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+            canAutoActivateUser()
+          )
+        );
+      allow delete: if isBootstrappedAdmin() && isValidId(userId) && userId != request.auth.uid;
+
+      // Workspace state (bounded study plan + recent topics)
+      match /workspace/{docId} {
+        allow get: if isVerified() && isValidId(userId) && docId == 'state' && (isOwner(userId) || isBootstrappedAdmin()) && isActiveUser(userId);
+        allow list: if false;
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          isActiveUser(userId);
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'state' &&
+          isOwner(userId) &&
+          isValidWorkspaceState(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['studyPlan', 'recentTopics', 'updatedAt']) &&
+          incoming().userId == existing().userId &&
+          incoming().updatedAt == request.time &&
+          isActiveUser(userId);
+        allow delete: if isVerified() && isValidId(userId) && docId == 'state' && (isOwner(userId) || isBootstrappedAdmin());
+      }
+
+      // Quiz attempts (immutable once recorded)
+      match /quizAttempts/{attemptId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isBootstrappedAdmin());
+        allow list: if isVerified() && ((request.auth.uid == userId && resource.data.userId == request.auth.uid) || isBootstrappedAdmin());
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(attemptId) &&
+          isOwner(userId) &&
+          isValidQuizAttempt(incoming(), userId, attemptId) &&
+          incoming().createdAt == request.time &&
+          isActiveUser(userId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isBootstrappedAdmin());
+      }
+
+      // Saved worksheets
+      match /worksheets/{worksheetId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(worksheetId) && (isOwner(userId) || isBootstrappedAdmin());
+        allow list: if isVerified() && ((request.auth.uid == userId && resource.data.userId == request.auth.uid) || isBootstrappedAdmin());
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(worksheetId) &&
+          isOwner(userId) &&
+          isValidSavedWorksheet(incoming(), userId, worksheetId) &&
+          incoming().createdAt == request.time &&
+          isActiveUser(userId);
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(worksheetId) &&
+          isOwner(userId) &&
+          isValidSavedWorksheet(incoming(), userId, worksheetId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['userResponses', 'savedAt']) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().worksheet == existing().worksheet &&
+          incoming().createdAt == existing().createdAt &&
+          isActiveUser(userId);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(worksheetId) && (isOwner(userId) || isBootstrappedAdmin());
+      }
+
+      // Saved study guides (immutable)
+      match /studyGuides/{guideId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(guideId) && (isOwner(userId) || isBootstrappedAdmin());
+        allow list: if isVerified() && ((request.auth.uid == userId && resource.data.userId == request.auth.uid) || isBootstrappedAdmin());
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(guideId) &&
+          isOwner(userId) &&
+          isValidSavedStudyGuide(incoming(), userId, guideId) &&
+          incoming().createdAt == request.time &&
+          isActiveUser(userId);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(guideId) && (isOwner(userId) || isBootstrappedAdmin());
+      }
+    }
+
+    // Global access gate settings (read by signed-in verified users, write only by Joel)
+    match /settings/{settingId} {
+      allow get: if isVerified() && settingId == 'access';
+      allow list: if false;
+      allow create: if isBootstrappedAdmin() &&
+        settingId == 'access' &&
+        isValidAccessSettings(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isBootstrappedAdmin() &&
+        settingId == 'access' &&
+        isValidAccessSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['accessMode', 'welcomeNote', 'updatedBy', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Pre-approved student invites (list/write only by Joel; single-doc check by matching verified user)
+    match /invites/{inviteId} {
+      allow get: if isVerified() &&
+        isValidId(inviteId) &&
+        (
+          isBootstrappedAdmin() ||
+          (request.auth.token.email is string &&
+            request.auth.token.email.size() <= 128 &&
+            inviteId == emailToSafeId(request.auth.token.email))
+        );
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(inviteId) &&
+        isValidInvite(incoming()) &&
+        inviteId == emailToSafeId(incoming().email) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(inviteId);
+    }
+  }
+}
